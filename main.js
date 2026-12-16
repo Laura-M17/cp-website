@@ -33,34 +33,57 @@
   }
 
   var config = window.CHARTINGPOINT_CONFIG || {};
-  var formUrl = String(config.googleFormUrl || "").trim();
-  var email = String(config.contactEmail || "").trim();
-  var inquiryLink = document.getElementById("inquiry-link");
-  var status = document.getElementById("contact-status");
-  function isGoogleResponderLink(value) {
-    try {
-      var url = new URL(value);
-      if (url.protocol !== "https:" || url.username || url.password) return false;
-      if (url.hostname === "forms.gle") return url.pathname.length > 1;
-      return url.hostname === "docs.google.com" &&
-        /^\/forms\/(?:u\/\d+\/)?d\/(?:e\/)?[A-Za-z0-9_-]+\/viewform\/?$/.test(url.pathname);
-    } catch (_) { return false; }
-  }
-  if (inquiryLink && isGoogleResponderLink(formUrl)) {
-    inquiryLink.href = formUrl;
-    inquiryLink.target = "_blank";
-    inquiryLink.rel = "noopener noreferrer";
-    inquiryLink.textContent = "Discuss your practice";
-    inquiryLink.setAttribute("aria-label", "Discuss your practice, opens a Google Form in a new tab");
-    inquiryLink.removeAttribute("aria-disabled");
-    inquiryLink.classList.remove("unavailable");
-    status.textContent = "Opens a short Google Form in a new tab.";
-  }
-  if (/^[A-Za-z0-9.!#$%&'*+/=?^_\x60{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) {
+  var email = typeof config.contactEmail === "string" ? config.contactEmail.trim() : "";
+  var hasPublicEmail = /^[A-Za-z0-9.!#$%&'*+/=?^_\x60{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email);
+  if (hasPublicEmail) {
     var emailLink = document.getElementById("contact-email");
-    emailLink.href = "mailto:" + email;
+    emailLink.href = "mailto:" + encodeURIComponent(email).replace(/%40/gi, "@");
     emailLink.textContent = email;
     document.getElementById("contact-email-wrap").hidden = false;
   }
   document.getElementById("year").textContent = String(new Date().getFullYear());
+
+  var holder = document.getElementById("inquiry-form");
+  var frame = document.getElementById("website-inquiry-frame");
+  var notice = document.getElementById("form-availability");
+  if (!holder || !frame || !notice) return;
+
+  function getAppsScriptUrl(value) {
+    if (typeof value !== "string" || !value.trim()) return "";
+    try {
+      var url = new URL(value.trim());
+      if (url.origin !== "https://script.google.com" || url.username || url.password ||
+          !/^\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/.test(url.pathname) || url.search || url.hash) return "";
+      return url.origin + url.pathname;
+    } catch (_) { return ""; }
+  }
+
+  var url = getAppsScriptUrl(config.appsScriptUrl);
+  if (!url) return;
+  holder.setAttribute("aria-busy", "true");
+  notice.textContent = "Loading the inquiry form…";
+  frame.hidden = false;
+
+  // Google nests its HTML-service frame. Use an explicit responsive height and
+  // allow internal scrolling instead of trusting unverified postMessage senders.
+  function sizeFrame() {
+    var width = frame.getBoundingClientRect().width;
+    frame.style.height = (width < 340 ? 1870 : width <= 640 ? 1700 : 1180) + "px";
+  }
+  sizeFrame();
+  if (window.ResizeObserver) {
+    var observer = new ResizeObserver(sizeFrame);
+    observer.observe(holder);
+  } else {
+    window.addEventListener("resize", sizeFrame);
+  }
+  var timer = window.setTimeout(function () {
+    notice.textContent = "The form is taking a little longer to load. Please wait a moment.";
+  }, 20000);
+  frame.addEventListener("load", function () {
+    window.clearTimeout(timer);
+    notice.hidden = true;
+    holder.setAttribute("aria-busy", "false");
+  });
+  frame.src = url;
 }());
