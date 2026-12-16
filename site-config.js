@@ -1,7 +1,4 @@
-/* Add the published Google Form responder link when the form is ready.
-   Leave contactEmail blank until the mailbox or shared address is working.
-   This public file must never contain passwords or API keys. */
 window.CHARTINGPOINT_CONFIG = Object.freeze({
-  googleFormUrl: "",
+  googleFormUrl: "https://docs.google.com/forms/d/e/1FAIpQLSc-voYxT0a3_PNvey8MvH0G9F6bUDyqSIFleV9D-EJZp9xVLQ/viewform",
   contactEmail: ""
 });
